@@ -8,8 +8,8 @@ report.html
 arxiv.tar.gz
 ms.synctex.gz
 
-# Spyder project directory
-.spyproject/
+# vscode
+.vscode
 
 # Miscellaneous
 __pycache__
