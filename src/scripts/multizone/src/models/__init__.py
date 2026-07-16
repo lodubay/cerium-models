@@ -8,6 +8,7 @@ __all__ = [
     "earlyburst_ifr", 
     "oneinfall",
     "twoinfall",
+    "oneinfall_with_GSE"
     "fiducial_sf_law", 
     "earlyburst_sf_law", 
     "twoinfall_sf_law", 
@@ -27,3 +28,4 @@ from .fiducial_sf_law import fiducial_sf_law
 from .earlyburst_sf_law import earlyburst_sf_law
 from .twoinfall_sf_law import twoinfall_sf_law
 from .diskmodel import two_component_disk, BHG16
+from .mergers import oneinfall_with_GSE

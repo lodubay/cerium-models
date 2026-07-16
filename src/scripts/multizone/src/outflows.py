@@ -5,7 +5,23 @@ Classes and methods for the outflow mass-loading factor.
 import math as m
 from numbers import Number
 import vice
-from .._globals import ETA_SCALE_RADIUS
+from .._globals import ETA_SCALE_RADIUS, END_TIME
+
+
+class evoldata:
+
+    def __init__(self, mw_model, timestep = 0.01, recycling = 0.4):
+        self.mw_model = mw_model
+        self.mstars = self.mw_model.n_zones * [None]
+        self.sfrs = self.mw_model.n_zones * [None]
+        for i in range(self.mw_model.n_zones):
+            self.mstars[i] = [0]
+            self.sfrs[i] = [0]
+            for j in range(1, int(END_TIME / timestep) + 10):
+                sfr = self.mw_model.zones[i].func(j * timestep)
+                self.sfrs[i].append(1.e9 * sfr)
+                self.mstars[i].append(self.mstars[i][j - 1] + sfr * (
+                    1 - recycling) * timestep * 1.e9)
 
 
 class exponential:

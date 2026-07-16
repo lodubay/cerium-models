@@ -24,7 +24,7 @@ def main(style='paper'):
     plt.rcParams['axes.prop_cycle'] = plt.cycler('color', paultol.vibrant.colors)
     
     # Select Solar neighborhood & Solar metallicity stars only
-    mwm_rgb = pd.read_csv(paths.data / 'MWM' / 'sample.csv')
+    mwm_rgb = pd.read_csv(paths.data / 'sample.csv')
     mwm_rgb = mwm_rgb[mwm_rgb['good_age']].copy()
     local_sample = mwm_rgb[
         (mwm_rgb['Rg'] >= 7) &
@@ -88,13 +88,13 @@ def main(style='paper'):
     # Plot multizone model abundance evolution
     output_names = [
         'yZ1-c11-fiducial', 
-        'yZ1-c11-onlyagb',
+        # 'yZ1-c11-onlyagb',
         # 'yZ2-cristallo11',
         # 'yZ2-cristallo11-x2',
         # 'yZ2-cristallo11-x2-mscale'
-        'yZ1-c11-lowsfe', 
+        # 'yZ1-c11-lowsfe', 
         'yZ1-c11-lateburst',
-        'yZ1-c11-Zscale',
+        # 'yZ1-c11-Zscale',
         'yZ1-c11-mscale', 
 
         # 'rdelay-plaw',
@@ -103,22 +103,23 @@ def main(style='paper'):
         # 'karakas16'
     ]
     labels = [
-        'Fiducial',
-        r'No $r$-process',
+        'Fiducial model',
+        # r'No $r$-process',
         # r'$y/Z_\odot=2$',
         # 'Double yields',
         # r'Double yields ($M_{\rm AGB} \times0.5$)',
-        r'${\rm SFE}\times0.5$',
-        'Starburst',
-        r'$Z_{\rm AGB} \times2$',
-        r'$M_{\rm AGB} \times0.5$',
+        # r'${\rm SFE}\times0.5$',
+        'Starburst model',
+        # r'$Z_{\rm AGB} \times2$',
+        'Adjusted yield model',
 
         # 'Delayed plaw',
         # 'Delayed 5 Gyr exp',
         # 'Double r-proc.'
         # 'Karakas16'
     ]
-    colors = [paultol.vibrant.colors[i] for i in [0, 4, 2, 1, 3, 5]]
+    # colors = [paultol.vibrant.colors[i] for i in [0, 4, 2, 1, 3, 5]]
+    colors = [paultol.vibrant.colors[i] for i in [0, 1, 5]]
     zone = int(RADIUS / ZONE_WIDTH)
     for i, output_name in enumerate(output_names):
         zone_path = str(
@@ -142,7 +143,7 @@ def main(style='paper'):
     ax.xaxis.set_minor_locator(MultipleLocator(1))
     ax.yaxis.set_major_locator(MultipleLocator(0.5))
     ax.yaxis.set_minor_locator(MultipleLocator(0.1))
-    ax.set_title(r'$y/Z_\odot=1$, C11+C15')
+    # ax.set_title(r'$y/Z_\odot=1$, C11+C15')
 
     fig.savefig(paths.figures / 'model_comparison')
     plt.close()

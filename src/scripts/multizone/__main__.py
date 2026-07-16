@@ -27,7 +27,8 @@ _EVOLUTION_MODELS_ = [
     "earlyburst", 
     "staticinfall",
     "oneinfall",
-    "twoinfall"
+    "twoinfall",
+    "retromerger"
 ]
 _DELAY_MODELS_ = [
     "powerlaw", 
@@ -44,6 +45,11 @@ _YIELD_SETS_ = [
     "W24", 
     "J21",
     "JW20"
+]
+_GASFLOW_MODELS_ = [
+    "none",
+    "constant",
+    "angular_momentum_dilution"
 ]
 
 def parse():
@@ -181,11 +187,37 @@ underscores. (Default: \"fe_o\")""",
         type = int,
         default = _globals.RANDOM_SEED
     )
+    parser.add_argument("--radial-gas-flows",
+        help = "The radial gas flows model to adopt. (Default: none)",
+        type = str,
+        choices = _GASFLOW_MODELS_,
+        default = "none"
+    )
     parser.add_argument("--radial-gas-velocity",
-        help = "Radial gas velocity in km/s, negative for \
-an inward flow (default: 0).",
+        help = "Radial gas velocity in km/s when radial_gas_flows='constant'. \
+Negative indicates an inward flow (default: 0).",
         type = float,
         default = 0.
+    )
+    parser.add_argument("--merger-reference-model",
+        help = "Relative path to the reference model used when integrating \
+the 'retromerger' GSE model (default: 'reference').",
+        type = str,
+        default = "reference"
+    )
+    parser.add_argument("--merger-surface-density-mode",
+        help = "How to model the stellar surface density of the merger model \
+(default: 'exponential').",
+        type = str,
+        choices = ("exponential", "constant"),
+        default = "exponential"
+    )
+    parser.add_argument("--merger-mass-ratio",
+        help = "Mass ratio of merger galaxy to the Milky Way. Note that the \
+evolution must also be set to the appropriate SFH to include the merger. \
+(default: 1/3)",
+        type = float,
+        default = 1/3,
     )
     parser.add_argument("--no-outflows",
         help = "Disable mass-loaded outflows.",
@@ -220,6 +252,10 @@ None, the equilibrium yield settings are used. \
 efficient star formation; default: 1).",
         default = 1,
         type = float
+    )
+    parser.add_argument("--halo-simmer-to-boil",
+        help = "Include a simmer-to-boil transition for the SFE of the halo.",
+        action = "store_true",
     )
 
     return parser
@@ -266,7 +302,13 @@ def model(args):
         agb_mscale_frac = args.agb_mscale_frac,
         r_channel = args.r_channel,
         seed = args.seed,
+        radial_gas_flows = args.radial_gas_flows,
         radial_gas_velocity = args.radial_gas_velocity,
+        merger_reference_model = str(
+            paths.multizone / args.merger_reference_model / "diskmodel"
+        ),
+        merger_surface_density_mode = args.merger_surface_density_mode,
+        merger_mass_ratio = args.merger_mass_ratio,
         has_outflows = not args.no_outflows,
         eta_solar = args.eta_solar,
         pre_enrichment = args.pre_enrichment,
@@ -276,6 +318,7 @@ def model(args):
         migration_strength = args.migration_strength,
         local_disk_ratio = args.local_disk_ratio,
         sfe_factor = args.sfe_factor,
+        halo_simmer_to_boil = args.halo_simmer_to_boil,
     )
     if args.migration == "post-process":
         kwargs["simple"] = True
