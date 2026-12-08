@@ -15,18 +15,20 @@ from plotting import colored_text_legend, ONE_COLUMN_WIDTH
 import paths
 from multizone._globals import ZONE_WIDTH
 
-OUTPUT_NAMES = ['yZ1-c11-mscale', 'yZ2-k16-mscale']
-LABELS = [r'$y/Z_\odot=1$, C11+C15', r'$y/Z_\odot=2$, KL16+K18']
+# OUTPUT_NAMES = ['yZ1-c11-mscale', 'yZ2-k16-mscale']
+# LABELS = [r'$y/Z_\odot=1$, C11+C15', r'$y/Z_\odot=2$, KL16+K18']
+OUTPUT_NAMES = ['yZ2-k16-fiducial', 'yZ2-k16-mscale']
+LABELS = ['Fiducial AGB yields', 'Modified AGB yields']
 
 def main(style='paper', cmap='viridis_r'):
     plt.style.use(paths.styles / f'{style}.mplstyle')
     # Import MWM sample
-    mwm_rgb = pd.read_csv(paths.data / 'MWM' / 'sample.csv')
+    mwm_rgb = pd.read_csv(paths.data / 'sample.csv')
     radius_bin_edges = np.arange(3, 15.1, 2)
     age_bin_edges = np.arange(-0.5, 11.6, 1)
 
     # Select stars near the midplane with good ages
-    lowz_ages = mwm_rgb[(mwm_rgb['z_max'] < 0.5) & (mwm_rgb['good_age'])].copy()
+    lowz_ages = mwm_rgb[(mwm_rgb['z_max'] < 0.5) & (mwm_rgb['good_age']) & (mwm_rgb['lim_ce_h_flag'] == 0)].copy()
     age_err_low = np.median(lowz_ages['age'] - lowz_ages['e_n_age'])
     age_err_high = np.median(lowz_ages['e_p_age'] - lowz_ages['age'])
     med_abund_err = lowz_ages['e_ce_h'].median()
@@ -113,12 +115,12 @@ def main(style='paper', cmap='viridis_r'):
     axs[1].set_ylabel('[Ce/Mg]')
     axs[1].set_xlabel('Age [Gyr]')
 
-    for ax in axs:
-        handles, labels = ax.get_legend_handles_labels()
-        leg = colored_text_legend(ax, invert=True, loc='center right')
-    fig.suptitle(r'Models with $M_{\rm AGB}\times0.5$', y=0.92)
+    # for ax in axs:
+    # handles, labels = ax.get_legend_handles_labels()
+    leg = colored_text_legend(axs[1], invert=True, loc='center right')
+    # fig.suptitle(r'Models with $M_{\rm AGB}\times0.5$', y=0.92)
 
-    plt.savefig(paths.figures / 'model_radius_trends')
+    plt.savefig(paths.figures / 'model_radius_trends_proposal')
     plt.close()
 
 
