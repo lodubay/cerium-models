@@ -1,7 +1,7 @@
 
 from ..._globals import MAX_SF_RADIUS
 from .utils import gaussian, modified_exponential
-from .oneinfall import oneinfall
+from .expifr import expifr
 import math as m
 import vice
 # from ..gasflows import logistic_betaphiin
@@ -47,9 +47,6 @@ class GSE(gaussian):
 		if self.surface_density_mode == "exponential":
 			# Exponentially declining surface density
 			scale_radius = GSE_SCALE_RADIUS # base value: 2 kpc
-			# scale_radius = 2. # kpc
-			# scale_radius = 2.5 # kpc
-			# scale_radius = 4 # kpc
 			norm = self.mgas / (scale_radius**2 * self.sigma_time)
 			norm /= (2 * m.pi)**(3/2)
 			norm *= m.exp(-self.radius / scale_radius)
@@ -79,24 +76,24 @@ class GSE(gaussian):
 		# return mass_acc_rate_norm / self.area
 
 
-class oneinfall_with_GSE(oneinfall, GSE):
+class expifr_with_GSE(expifr, GSE):
 
 	def __init__(self, radius, dt = 0.01, dr = 0.1, **kwargs):
-		oneinfall.__init__(self, radius, dt = dt, dr = dr)
+		expifr.__init__(self, radius, dt = dt, dr = dr)
 		GSE.__init__(self, radius, dr = dr, **kwargs)
 
 	def __call__(self, time):
-		print(GSE.amplitude)
-		return oneinfall.__call__(self, time) + GSE.__call__(self, time)
+		# print(GSE.amplitude)
+		return expifr.__call__(self, time) + GSE.__call__(self, time)
 
 
 class beta_phi_in_GSE:
 
-	def __init__(self, radius, dr = 0.1, dt = 0.01, **kwargs):
-		self.sigmadotin_cgm = oneinfall(radius, dr = dr, dt = dt)
+	def __init__(self, radius, mw_beta_phi_in=1., gse_beta_phi_in=-0.8, dr = 0.1, dt = 0.01, **kwargs):
+		self.sigmadotin_cgm = expifr(radius, dr = dr, dt = dt)
 		self.sigmadotin_gse = GSE(radius, dr = dr, **kwargs)
-		self.mw_beta_phi_in = inputs.RADIAL_GAS_FLOW_BETA_PHI_IN
-		self.gse_beta_phi_in = inputs.RADIAL_GAS_FLOW_GSE_BETA_PHI_IN
+		self.mw_beta_phi_in = mw_beta_phi_in
+		self.gse_beta_phi_in = gse_beta_phi_in
 		# print(self.mw_beta_phi_in(8, 5))
 
 	def __call__(self, radius, time):
@@ -126,11 +123,11 @@ class Zin_CGM(modified_exponential):
 		self.elem = elem
 
 
-# class Zin_with_GSE(Zin_acc, GSE, oneinfall):
+# class Zin_with_GSE(Zin_acc, GSE, expifr):
 class Zin_with_GSE:
 
 	def __init__(self, radius, elem, dr = 0.1, dt = 0.01, **kwargs):
-		self.sigmadotin_cgm = oneinfall(radius, dr = dr, dt = dt)
+		self.sigmadotin_cgm = expifr(radius, dr = dr, dt = dt)
 		self.sigmadotin_gse = GSE(radius, dr = dr, **kwargs)
 		self.zin_cgm = Zin_CGM(elem)
 		self.zin_gse = {
@@ -153,7 +150,7 @@ class Zin_with_GSE:
 	# def __init__(self, radius, elem, **kwargs):
 	# 	Zin_acc.__init__(self, elem)
 	# 	GSE.__init__(self, radius, **kwargs)
-	# 	oneinfall.__init__
+	# 	expifr.__init__
 	# 	# self.acc_rate_func = acc_rate_func
 
 	# def __call__(self, time):

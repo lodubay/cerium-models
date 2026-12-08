@@ -13,7 +13,7 @@ calculate_mstar : <function>
 from ..._globals import END_TIME
 from .utils import double_exponential
 from .normalize import normalize_ifrmode, integrate_infall
-from .twoinfall_sf_law import twoinfall_sf_law
+from ..sfe import sfe
 from .diskmodel import BHG16, two_component_disk
 from ..outflows import equilibrium
 import math as m
@@ -92,8 +92,10 @@ class twoinfall(double_exponential):
         )
         # Initialize the star formation law
         area = m.pi * ((radius + dr/2.)**2 - (radius - dr/2.)**2)
-        self.tau_star = twoinfall_sf_law(
-            area, onset=self.onset, sfe1=sfe1, sfe2=sfe2,
+        self.tau_star = sfe(
+            area, twoinfall=True, twoinfall_kwargs=dict(
+                onset=self.onset, sfe1=sfe1, sfe2=sfe2
+            ),
         )
         # Mass loading factor
         if callable(mass_loading):

@@ -20,7 +20,7 @@ from .migration import diskmigration, gaussian_migration, no_migration
 from . import models, dtds, outflows
 from .yields.utils import adjusted_agb, decompose_agb_grid
 from .models.utils import get_bin_number, interpolate, modified_exponential
-from .models.diskmodel import two_component_disk, BHG16
+from .models.diskmodel import two_component_disk, BHG16, flat_disk
 from .sfe import sfe
 from .models import mergers
 from . import gasflows
@@ -58,9 +58,10 @@ class diskmodel(vice.milkyway):
         - "lateburst"
         - "outerburst"
         - "twoinfall"
-        - "earlyburst"
         - "staticinfall"
         - "oneinfall"
+        - "expifr"
+        - "expifr_with_gse"
     
     evol_kwargs : ``dict'' [default: {}]
         Keyword arguments to pass to the star formation history initialization.
@@ -150,6 +151,7 @@ class diskmodel(vice.milkyway):
             merger_reference_model = "reference",
             merger_surface_density_mode = "exponential",
             merger_mass_ratio = 1/3,
+            merger_beta_phi_in = -0.8,
             has_outflows=True, 
             eta_solar=None,
             migration_time_dep=0.33, 
@@ -242,12 +244,13 @@ class diskmodel(vice.milkyway):
             local_ratio = local_disk_ratio
         )
         # Set the SF mode - infall vs star formation rate
+        # For these models, the infall rate is normalized to the present-day
+        # surface density profile
         if spec.lower() in [
             "twoinfall", 
-            "earlyburst", 
             "staticinfall",
             "oneinfall",
-            "retromerger"
+            # "expifr_with_gse"
         ]:
             self.mode = "ifr"
             for zone in self.zones: zone.Mg0 = 0.
@@ -257,10 +260,16 @@ class diskmodel(vice.milkyway):
             evol_kwargs["mass_loading"] = self.mass_loading
             if radial_gas_velocity:
                 evol_kwargs["vgas"] = radial_gas_velocity * _KPC_PER_KM_ * _SECONDS_PER_GYR_
+        # For these models, normalization is baked into the parameter choices
+        elif spec.lower() in ["expifr", "expifr_with_gse"]:
+            self.mode = "ifr"
+            for zone in self.zones: zone.Mg0 = 0.
+            disk_density_model = flat_disk() # defined to have a flat gradient
         else:
             self.mode = "sfr"
         # Merger models
-        if spec == "retromerger":
+        if spec == "expifr_with_gse":
+            evol_kwargs["surface_density_mode"] = merger_surface_density_mode
             if merger_mass_ratio > 0:
                 ref = vice.output(merger_reference_model)
                 mass = 0
@@ -272,6 +281,116 @@ class diskmodel(vice.milkyway):
                 evol_kwargs["mgas"] = mass * merger_mass_ratio
             else:
                 evol_kwargs["mgas"] = 0
+        # Metallicity of infalling gas
+        if not m.isinf(pre_enrichment):
+            for i in range(self.n_zones):
+                self.zones[i].Zin = {}
+                for e in self.zones[i].elements:
+                    # Optional alpha-enhancement
+                    if e.lower() in ["o", "mg", "si"]:
+                        self.zones[i].Zin[e] = modified_exponential(
+                            norm = vice.solar_z[e] * 10**(
+                                pre_enrichment + pre_alpha_enhancement
+                            ),
+                            rise = 2,
+                            timescale = float("inf")
+                        )
+                    else:
+                        self.zones[i].Zin[e] = modified_exponential(
+                            norm = vice.solar_z[e] * 10**pre_enrichment,
+                            rise = 2,
+                            timescale = float("inf")
+                        )
+        # setup radial gas flow
+        if radial_gas_flows != "none":
+            gasflow_kwargs = {
+                "dr": zone_width,
+                "dt": self.dt
+            }
+            if self.mode == "ifr":
+                self.migration.gas.callback = True
+                gasflow_kwargs["outfilename"] = None
+            else:
+                gasflow_kwargs["outfilename"] = "%s_gasvelocities.out" % (self.name)
+            callkwargs = {}
+            if radial_gas_flows == "constant":
+                if self.mode == "ifr":
+                    evol_kwargs["vgas"] = radial_gas_velocity
+                    for i in range(self.n_zones):
+                        for j in range(self.n_zones):
+                            if spec == "expifr":
+                                obj = gasflows.constant_ifrmode
+                            else:
+                                raise ValueError(
+                                    "Constant radial gas flows are not yet \
+                                    supported with this SFH."
+                                )
+                            if abs(i - j) == 1:
+                                self.migration.gas[i][j] = obj(
+                                    i * zone_width,
+                                    radial_gas_velocity,
+                                    inward = i > j,
+                                    **gasflow_kwargs
+                                )
+                            else: pass
+                else:
+                    self.radialflow = gasflows.constant_sfrmode(
+                        radial_gas_velocity, **gasflow_kwargs
+                    )
+            elif radial_gas_flows == "angular_momentum_dilution":
+                if self.mode == "ifr":
+                    for i in range(self.n_zones):
+                        for j in range(self.n_zones):
+                            if spec == "expifr":
+                                bphiin = RADIAL_GAS_FLOW_BETA_PHI_IN
+                            elif spec == "expifr_with_gse":
+                                bphiin = mergers.beta_phi_in_GSE(
+                                    zone_width * (i + 0.5),
+                                    mw_beta_phi_in=RADIAL_GAS_FLOW_BETA_PHI_IN,
+                                    gse_beta_phi_in=merger_beta_phi_in,
+                                    dr = zone_width,
+                                    dt = self.dt
+                                )
+                            else:
+                                raise ValueError(
+                                    "Angular momentum dilution not currently \
+                                    supported with this SFH."
+                                )
+                            # bphiout = inputs.RADIAL_GAS_FLOW_BETA_PHI_OUT
+                            bphiout = 0
+                            if abs(i - j) == 1:
+                                self.migration.gas[i][j] = gasflows.amd_ifrmode(
+                                    i * zone_width,
+                                    self,
+                                    inward = i > j,
+                                    beta_phi_in = bphiin,
+                                    beta_phi_out = bphiout,
+                                    **gasflow_kwargs
+                                )
+                            else: pass
+                else:
+                    self.radialflow = gasflows.amd_sfrmode(self,
+                        beta_phi_in = RADIAL_GAS_FLOW_BETA_PHI_IN,
+                        beta_phi_out = RADIAL_GAS_FLOW_BETA_PHI_OUT,
+                        **gasflow_kwargs
+                    )
+            else:
+                raise ValueError(
+                    f"Unrecognized radial gas flow setting: {radial_gas_flows}"
+                )
+
+            if self.mode == "ifr":
+                self.outfile = open("%s_gasvelocities.out" % (self.name), 'w')
+                self.outfile.write("# Time [Gyr]    ")
+                self.outfile.write("Radius [kpc]    ")
+                self.outfile.write("ISM radial velocity [kpc/Gyr]\n")
+                for i in range(self.n_zones):
+                    for j in range(self.n_zones):
+                        if isinstance(self.migration.gas[i][j], gasflows.base):
+                            self.migration.gas[i][j].outfile = self.outfile
+                        else: pass
+            else:
+                self.radialflow.setup(self, **callkwargs)
         # Star formation history
         self.evolution = star_formation_history(
             spec = spec,
@@ -300,162 +419,6 @@ class diskmodel(vice.milkyway):
                         onset=self.evolution._evol[i].onset
                     )
                 self.zones[i].tau_star = sfe(area, **sfe_kwargs)
-
-        # Metallicity of infalling gas
-        if not m.isinf(pre_enrichment):
-            for i in range(self.n_zones):
-                self.zones[i].Zin = {}
-                for e in self.zones[i].elements:
-                    # Optional alpha-enhancement
-                    if e.lower() in ["o", "mg", "si"]:
-                        self.zones[i].Zin[e] = modified_exponential(
-                            norm = vice.solar_z[e] * 10**(
-                                pre_enrichment + pre_alpha_enhancement
-                            ),
-                            rise = 2,
-                            timescale = float("inf")
-                        )
-                    else:
-                        self.zones[i].Zin[e] = modified_exponential(
-                            norm = vice.solar_z[e] * 10**pre_enrichment,
-                            rise = 2,
-                            timescale = float("inf")
-                        )
-            
-        
-        # setup radial gas flow
-        if radial_gas_flows is not "none":
-            kwargs = {
-                "dr": zone_width,
-                "dt": self.dt
-            }
-            if self.mode == "ifr":
-                self.migration.gas.callback = True
-                kwargs["outfilename"] = None
-            else:
-                kwargs["outfilename"] = "%s_gasvelocities.out" % (self.name)
-            callkwargs = {}
-            if radial_gas_flows == "constant":
-                if self.mode == "ifr":
-                    for i in range(self.n_zones):
-                        for j in range(self.n_zones):
-                            if spec == "oneinfall":
-                                obj = gasflows.constant_ifrmode
-                            # elif spec == "retromerger":
-                            #     raise ValueError("Need to set up gas flows.")
-                            else:
-                                raise ValueError(
-                                    "Constant radial gas flows are not yet \
-                                    supported with this SFH."
-                                )
-                            if abs(i - j) == 1:
-                                self.migration.gas[i][j] = obj(
-                                    i * zone_width,
-                                    radial_gas_velocity,
-                                    inward = i > j,
-                                    **kwargs
-                                )
-                            else: pass
-                else:
-                    self.radialflow = gasflows.constant_sfrmode(
-                        radial_gas_velocity, **kwargs
-                    )
-            # elif radial_gas_flows == "oscillatory":
-            #     self.radialflow = gasflows.oscillatory(
-            #         inputs.RADIAL_GAS_FLOW_MEAN,
-            #         inputs.RADIAL_GAS_FLOW_AMPLITUDE,
-            #         inputs.RADIAL_GAS_FLOW_PERIOD,
-            #         **kwargs)
-            # elif radial_gas_flows == "linear":
-            #     self.radialflow = gasflows.linear(
-            #         dvdr = inputs.RADIAL_GAS_FLOW_DVDR,
-            #         **kwargs)
-            # elif inputs.RADIAL_GAS_FLOWS == "amd_pwd":
-            #     if self.mode == "ifr":
-            #         mstar_container = gasflows.container()
-            #         mstar_container.mstar = 0
-            #         mstar_container.sfrs = self.n_zones * [0.]
-            #         for i in range(self.n_zones):
-            #             for j in range(self.n_zones):
-            #                 if spec == "expifr":
-            #                     bphiin = inputs.RADIAL_GAS_FLOW_BETA_PHI_IN
-            #                 elif spec == "expifr_gse":
-            #                     bphiin = mergers.beta_phi_in_GSE(
-            #                         zone_width * (i + 0.5),
-            #                         dr = zone_width,
-            #                         dt = self.dt)
-            #                 else: raise ValueError("Bruh")
-            #                 bphiout = inputs.RADIAL_GAS_FLOW_BETA_PHI_OUT
-            #                 if abs(i - j) == 1:
-            #                     self.migration.gas[i][j] = gasflows.amd_pwd_ifrmode(
-            #                         i * zone_width,
-            #                         self,
-            #                         inward = i > j,
-            #                         mstar_container = mstar_container,
-            #                         gamma = inputs.RADIAL_GAS_FLOW_PWDGAMMA,
-            #                         beta_phi_in = bphiin,
-            #                         beta_phi_out = bphiout,
-            #                         **kwargs)
-            #                 else: pass
-            #     else: raise ValueError("Bruh")
-            elif radial_gas_flows == "angular_momentum_dilution":
-                if self.mode == "ifr":
-                    for i in range(self.n_zones):
-                        for j in range(self.n_zones):
-                            if spec == "oneinfall":
-                                bphiin = RADIAL_GAS_FLOW_BETA_PHI_IN
-                            elif spec == "retromerger":
-                                bphiin = mergers.beta_phi_in_GSE(
-                                    zone_width * (i + 0.5),
-                                    dr = zone_width,
-                                    dt = self.dt
-                                )
-                            else:
-                                raise ValueError(
-                                    "Angular momentum dilution not currently \
-                                    supported with this SFH."
-                                )
-                            # bphiout = inputs.RADIAL_GAS_FLOW_BETA_PHI_OUT
-                            bphiout = 0
-                            if abs(i - j) == 1:
-                                self.migration.gas[i][j] = gasflows.amd_ifrmode(
-                                    i * zone_width,
-                                    self,
-                                    inward = i > j,
-                                    beta_phi_in = bphiin,
-                                    beta_phi_out = bphiout,
-                                    **kwargs
-                                )
-                            else: pass
-                else:
-                    self.radialflow = gasflows.amd_sfrmode(self,
-                        beta_phi_in = RADIAL_GAS_FLOW_BETA_PHI_IN,
-                        beta_phi_out = RADIAL_GAS_FLOW_BETA_PHI_OUT,
-                        **kwargs
-                    )
-            # elif inputs.RADIAL_GAS_FLOWS == "potential_well_deepening":
-            #     self.radialflow = gasflows.pwd(self,
-            #         gamma = inputs.RADIAL_GAS_FLOW_PWDGAMMA, **kwargs)
-            # elif inputs.RADIAL_GAS_FLOWS == "ora":
-            #     self.radialflow = gasflows.ora(self, **kwargs)
-            #     callkwargs["recycling"] = 0.4
-            else:
-                raise ValueError(
-                    f"Unrecognized radial gas flow setting: {radial_gas_flows}"
-                )
-
-            if self.mode == "ifr":
-                self.outfile = open("%s_gasvelocities.out" % (self.name), 'w')
-                self.outfile.write("# Time [Gyr]    ")
-                self.outfile.write("Radius [kpc]    ")
-                self.outfile.write("ISM radial velocity [kpc/Gyr]\n")
-                for i in range(self.n_zones):
-                    for j in range(self.n_zones):
-                        if isinstance(self.migration.gas[i][j], gasflows.base):
-                            self.migration.gas[i][j].outfile = self.outfile
-                        else: pass
-            else:
-                self.radialflow.setup(self, **callkwargs)
 
     def run(self, *args, **kwargs):
         out = super().run(*args, **kwargs)
@@ -542,7 +505,8 @@ class star_formation_history:
                     "staticinfall":       models.staticinfall,
                     "oneinfall":          models.oneinfall,
                     "twoinfall":          models.twoinfall,
-                    "retromerger":        models.oneinfall_with_GSE,
+                    "expifr":             models.expifr,
+                    "expifr_with_gse":    models.expifr_with_GSE,
                 }[spec.lower()](
                     (i + 0.5) * zone_width, 
                     dr = zone_width,

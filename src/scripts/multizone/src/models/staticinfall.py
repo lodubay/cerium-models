@@ -6,7 +6,7 @@ given radius in the constant SFH model from Johnson et al. (2021).
 from .utils import constant
 from .normalize import normalize_ifrmode
 from .diskmodel import BHG16
-from .fiducial_sf_law import fiducial_sf_law
+from ..sfe import sfe
 import math as m
 import vice
 
@@ -41,7 +41,7 @@ class staticinfall(constant):
                  diskmodel = BHG16()):
         super().__init__()
         area = m.pi * ((radius + dr/2.)**2 - (radius - dr/2.)**2)
-        tau_star = fiducial_sf_law(area)
+        tau_star = sfe(area)
         eta = mass_loading(radius)
         self.amplitude *= normalize_ifrmode(
             self, 

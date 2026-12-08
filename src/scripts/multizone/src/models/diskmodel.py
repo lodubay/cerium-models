@@ -9,7 +9,7 @@ two_component_disk : object
 """
 
 import math as m
-from .utils import double_exponential
+from .utils import double_exponential, constant
 from ..._globals import MAX_SF_RADIUS, M_STAR_MW, \
     THIN_DISK_SCALE_RADIUS, THICK_DISK_SCALE_RADIUS, CENTRAL_DISK_RATIO, \
     LOCAL_DISK_RATIO
@@ -226,3 +226,11 @@ class Palla20(two_component_disk):
         self.second.norm = central_ratio * sigma_thin_center * 1e6 # Msun kpc^-2
         # Set the density in the Solar neighborhood of the thick disk
         self.first.norm *= sigma_thick * 1e6 / self.thick_disk(8)
+
+
+class flat_disk(constant):
+    def __init__(self, mass=M_STAR_MW, rmax=MAX_SF_RADIUS):
+        super().__init__(amplitude=mass/(m.pi*rmax**2))
+
+    def gradient(self, radius):
+        return 1.

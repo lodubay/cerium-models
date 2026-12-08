@@ -1,13 +1,12 @@
 r"""
-This file declares the time-dependence of the infall rate at a
-given radius in the early-burst model.
+This file declares the time-dependence of an exponentially-declining infall 
+rate at a given radius.
 """
 
 from .utils import exponential
 from .normalize import normalize_ifrmode
-from .fiducial_sf_law import fiducial_sf_law
+from ..sfe import sfe
 from .diskmodel import BHG16
-from .insideout import insideout
 import vice
 import math as m
 
@@ -41,9 +40,9 @@ class oneinfall(exponential):
     def __init__(self, radius, vgas = 0., dt = 0.01, dr = 0.1,
                  mass_loading = vice.milkyway.default_mass_loading,
                  diskmodel = BHG16()):
-        super().__init__(timescale = insideout.timescale(radius))
+        super().__init__(timescale = self.timescale(radius))
         area = m.pi * ((radius + dr/2.)**2 - (radius - dr/2.)**2)
-        tau_star = fiducial_sf_law(area)
+        tau_star = sfe(area)
         eta = mass_loading(radius)
         self.norm *= normalize_ifrmode(
             self, 
@@ -55,3 +54,7 @@ class oneinfall(exponential):
             dt = dt, 
             dr = dr
         )
+    
+    @staticmethod
+    def timescale(radius):
+        return 1. * m.exp(radius / 3.)

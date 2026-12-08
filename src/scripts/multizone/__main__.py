@@ -24,11 +24,11 @@ _EVOLUTION_MODELS_ = [
     "insideout", 
     "lateburst", 
     "outerburst",
-    "earlyburst", 
     "staticinfall",
     "oneinfall",
     "twoinfall",
-    "retromerger"
+    "expifr",
+    "expifr_with_gse"
 ]
 _DELAY_MODELS_ = [
     "powerlaw", 
@@ -219,6 +219,12 @@ evolution must also be set to the appropriate SFH to include the merger. \
         type = float,
         default = 1/3,
     )
+    parser.add_argument("--merger-beta-phi-in",
+        help = "Angular momentum parameter of the merger. Used when \
+radial-gas-flows == 'angular_momentum_dilution'. (default: -0.6)",
+        type = float,
+        default = -0.8,
+    )
     parser.add_argument("--no-outflows",
         help = "Disable mass-loaded outflows.",
         action = "store_true",
@@ -309,6 +315,7 @@ def model(args):
         ),
         merger_surface_density_mode = args.merger_surface_density_mode,
         merger_mass_ratio = args.merger_mass_ratio,
+        merger_beta_phi_in = args.merger_beta_phi_in,
         has_outflows = not args.no_outflows,
         eta_solar = args.eta_solar,
         pre_enrichment = args.pre_enrichment,

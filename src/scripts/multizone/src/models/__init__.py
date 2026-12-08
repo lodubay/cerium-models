@@ -5,15 +5,13 @@ __all__ = [
     "outerburst", 
     "static", 
     "staticinfall", 
-    "earlyburst_ifr", 
     "oneinfall",
     "twoinfall",
-    "oneinfall_with_GSE"
-    "fiducial_sf_law", 
-    "earlyburst_sf_law", 
-    "twoinfall_sf_law", 
+    "expifr",
+    "expifr_with_GSE",
     "two_component_disk",
-    "BHG16"
+    "BHG16",
+    "flat_disk"
 ]
 
 from .insideout import insideout
@@ -21,11 +19,8 @@ from .lateburst import lateburst
 from .outerburst import outerburst
 from .static import static
 from .staticinfall import staticinfall
-from .earlyburst_ifr import earlyburst_ifr
 from .oneinfall import oneinfall
 from .twoinfall import twoinfall
-from .fiducial_sf_law import fiducial_sf_law
-from .earlyburst_sf_law import earlyburst_sf_law
-from .twoinfall_sf_law import twoinfall_sf_law
-from .diskmodel import two_component_disk, BHG16
-from .mergers import oneinfall_with_GSE
+from .expifr import expifr
+from .mergers import expifr_with_GSE
+from .diskmodel import two_component_disk, BHG16, flat_disk
