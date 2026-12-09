@@ -28,7 +28,7 @@ _EVOLUTION_MODELS_ = [
     "oneinfall",
     "twoinfall",
     "expifr",
-    "expifr_with_gse"
+    "expifr_gse"
 ]
 _DELAY_MODELS_ = [
     "powerlaw", 
@@ -153,7 +153,7 @@ underscores. (Default: \"fe_o\")""",
     parser.add_argument("--agb-yields",
         help = "Source for AGB yields (default: 'cristallo11').",
         type = str,
-        choices = ["cristallo11", "karakas16"],
+        choices = ["cristallo11", "karakas16", "none"],
         default = "cristallo11"
     )
     parser.add_argument("--agb-amp",
@@ -221,7 +221,7 @@ evolution must also be set to the appropriate SFH to include the merger. \
     )
     parser.add_argument("--merger-beta-phi-in",
         help = "Angular momentum parameter of the merger. Used when \
-radial-gas-flows == 'angular_momentum_dilution'. (default: -0.6)",
+radial-gas-flows == 'angular_momentum_dilution'. (default: -0.8)",
         type = float,
         default = -0.8,
     )

@@ -83,7 +83,6 @@ class expifr_with_GSE(expifr, GSE):
 		GSE.__init__(self, radius, dr = dr, **kwargs)
 
 	def __call__(self, time):
-		# print(GSE.amplitude)
 		return expifr.__call__(self, time) + GSE.__call__(self, time)
 
 
@@ -94,7 +93,6 @@ class beta_phi_in_GSE:
 		self.sigmadotin_gse = GSE(radius, dr = dr, **kwargs)
 		self.mw_beta_phi_in = mw_beta_phi_in
 		self.gse_beta_phi_in = gse_beta_phi_in
-		# print(self.mw_beta_phi_in(8, 5))
 
 	def __call__(self, radius, time):
 		if callable(self.mw_beta_phi_in):

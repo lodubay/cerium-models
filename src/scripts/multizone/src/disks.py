@@ -61,7 +61,7 @@ class diskmodel(vice.milkyway):
         - "staticinfall"
         - "oneinfall"
         - "expifr"
-        - "expifr_with_gse"
+        - "expifr_gse"
     
     evol_kwargs : ``dict'' [default: {}]
         Keyword arguments to pass to the star formation history initialization.
@@ -167,26 +167,29 @@ class diskmodel(vice.milkyway):
         # Set the yields for Mg, Fe
         importlib.import_module(f'.yields.{yields}', 'multizone.src')
         # Set the AGB yield of Ce
-        if agb_mscale_frac == 1:
-            vice.yields.agb.settings["ce"] = adjusted_agb(
-                "ce", 
-                study=agb_yields,
-                amp=agb_amp,
-                mscale=agb_mscale,
-                Zscale=agb_Zscale,
-            )
-        # Option to modify some fraction of AGB yields independently
-        # (e.g., to accommodate blue stragglers)
-        elif agb_mscale_frac < 1 and agb_mscale_frac > 0:
-            vice.yields.agb.settings["ce"] = decompose_agb_grid(
-                "ce",
-                study = agb_yields,
-                amplitudes = [agb_amp * (1 - agb_mscale_frac), agb_amp * agb_mscale_frac],
-                mscales = [1, agb_mscale],
-                Zscales = [agb_Zscale, agb_Zscale],
-            )
+        if agb_yields == "none":
+            vice.yields.agb.settings["ce"] = lambda m, z: 0.
         else:
-            raise ValueError("Mass-scaled AGB fraction must be between 0 and 1.")
+            if agb_mscale_frac == 1:
+                vice.yields.agb.settings["ce"] = adjusted_agb(
+                    "ce", 
+                    study=agb_yields,
+                    amp=agb_amp,
+                    mscale=agb_mscale,
+                    Zscale=agb_Zscale,
+                )
+            # Option to modify some fraction of AGB yields independently
+            # (e.g., to accommodate blue stragglers)
+            elif agb_mscale_frac < 1 and agb_mscale_frac > 0:
+                vice.yields.agb.settings["ce"] = decompose_agb_grid(
+                    "ce",
+                    study = agb_yields,
+                    amplitudes = [agb_amp * (1 - agb_mscale_frac), agb_amp * agb_mscale_frac],
+                    mscales = [1, agb_mscale],
+                    Zscales = [agb_Zscale, agb_Zscale],
+                )
+            else:
+                raise ValueError("Mass-scaled AGB fraction must be between 0 and 1.")
         # Set the r-process yield of Ce
         rproc_yield = (1 - SOLAR_CE_S_FRAC) * (
             vice.yields.ccsne.settings["mg"] * vice.solar_z["ce"] / vice.solar_z["mg"]
@@ -250,7 +253,6 @@ class diskmodel(vice.milkyway):
             "twoinfall", 
             "staticinfall",
             "oneinfall",
-            # "expifr_with_gse"
         ]:
             self.mode = "ifr"
             for zone in self.zones: zone.Mg0 = 0.
@@ -261,14 +263,14 @@ class diskmodel(vice.milkyway):
             if radial_gas_velocity:
                 evol_kwargs["vgas"] = radial_gas_velocity * _KPC_PER_KM_ * _SECONDS_PER_GYR_
         # For these models, normalization is baked into the parameter choices
-        elif spec.lower() in ["expifr", "expifr_with_gse"]:
+        elif spec.lower() in ["expifr", "expifr_gse"]:
             self.mode = "ifr"
             for zone in self.zones: zone.Mg0 = 0.
             disk_density_model = flat_disk() # defined to have a flat gradient
         else:
             self.mode = "sfr"
         # Merger models
-        if spec == "expifr_with_gse":
+        if spec == "expifr_gse":
             evol_kwargs["surface_density_mode"] = merger_surface_density_mode
             if merger_mass_ratio > 0:
                 ref = vice.output(merger_reference_model)
@@ -304,6 +306,7 @@ class diskmodel(vice.milkyway):
         # setup radial gas flow
         if radial_gas_flows != "none":
             gasflow_kwargs = {
+                "onset": gasflows.ONSET,
                 "dr": zone_width,
                 "dt": self.dt
             }
@@ -343,21 +346,21 @@ class diskmodel(vice.milkyway):
                         for j in range(self.n_zones):
                             if spec == "expifr":
                                 bphiin = RADIAL_GAS_FLOW_BETA_PHI_IN
-                            elif spec == "expifr_with_gse":
+                            elif spec == "expifr_gse":
                                 bphiin = mergers.beta_phi_in_GSE(
                                     zone_width * (i + 0.5),
                                     mw_beta_phi_in=RADIAL_GAS_FLOW_BETA_PHI_IN,
                                     gse_beta_phi_in=merger_beta_phi_in,
                                     dr = zone_width,
-                                    dt = self.dt
+                                    dt = self.dt,
+                                    **evol_kwargs
                                 )
                             else:
                                 raise ValueError(
                                     "Angular momentum dilution not currently \
                                     supported with this SFH."
                                 )
-                            # bphiout = inputs.RADIAL_GAS_FLOW_BETA_PHI_OUT
-                            bphiout = 0
+                            bphiout = RADIAL_GAS_FLOW_BETA_PHI_OUT
                             if abs(i - j) == 1:
                                 self.migration.gas[i][j] = gasflows.amd_ifrmode(
                                     i * zone_width,
@@ -506,7 +509,7 @@ class star_formation_history:
                     "oneinfall":          models.oneinfall,
                     "twoinfall":          models.twoinfall,
                     "expifr":             models.expifr,
-                    "expifr_with_gse":    models.expifr_with_GSE,
+                    "expifr_gse":         models.expifr_with_GSE,
                 }[spec.lower()](
                     (i + 0.5) * zone_width, 
                     dr = zone_width,
