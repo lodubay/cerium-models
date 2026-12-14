@@ -5,8 +5,6 @@ Code for defining the star formation efficiency (SFE).
 from vice.toolkit import J21_sf_law
 from .models.utils import logistic
 
-CRITICAL_SURFACE_DENSITY = 1e6 # Msun/kpc^2
-
 
 class sfe(J21_sf_law):
     r"""
@@ -52,7 +50,7 @@ class sfe(J21_sf_law):
             area, 
             mode='sfr', 
             index=1.5, 
-            Sigma_g_break=CRITICAL_SURFACE_DENSITY, 
+            Sigma_g_break=1.e8, 
             prefactor=1,
             halo_phase=False,
             twoinfall=False,

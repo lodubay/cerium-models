@@ -34,6 +34,7 @@ RADIAL_GAS_FLOW_BETA_PHI_IN = gasflows.logistic_betaphiin(
     midpoint = 12.5, scale = 2.5,
     minimum = 0.8, maximum = 1
 )
+# RADIAL_GAS_FLOW_BETA_PHI_IN = 1.0
 RADIAL_GAS_FLOW_BETA_PHI_OUT = 0
 
 
@@ -162,6 +163,7 @@ class diskmodel(vice.milkyway):
             local_disk_ratio=0.12, 
             sfe_factor=1,
             halo_simmer_to_boil=False,
+            sfe_critical_density=1e8,
             **kwargs
         ):
         # Set the yields for Mg, Fe
@@ -415,6 +417,7 @@ class diskmodel(vice.milkyway):
                     mode=self.mode,
                     prefactor=sfe_factor, 
                     halo_phase=halo_simmer_to_boil,
+                    Sigma_g_break=sfe_critical_density,
                 )
                 if spec.lower() == "twoinfall":
                     sfe_kwargs["twoinfall"] = True

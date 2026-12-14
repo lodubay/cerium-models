@@ -263,6 +263,12 @@ efficient star formation; default: 1).",
         help = "Include a simmer-to-boil transition for the SFE of the halo.",
         action = "store_true",
     )
+    parser.add_argument("--sfe-critical-density",
+        help = "Log of the critical gas surface density in Msun kpc^-2 above \
+which the Kennicutt-Schmidt relation goes linear (default: 8.0).",
+        default = 8.,
+        type=float
+    )
 
     return parser
 
@@ -326,6 +332,7 @@ def model(args):
         local_disk_ratio = args.local_disk_ratio,
         sfe_factor = args.sfe_factor,
         halo_simmer_to_boil = args.halo_simmer_to_boil,
+        sfe_critical_density = 10**args.sfe_critical_density,
     )
     if args.migration == "post-process":
         kwargs["simple"] = True
