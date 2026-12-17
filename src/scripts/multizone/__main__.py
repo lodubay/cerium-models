@@ -199,6 +199,12 @@ Negative indicates an inward flow (default: 0).",
         type = float,
         default = 0.
     )
+    parser.add_argument("--beta-phi-in",
+        help = "Angular momentum parameter of the infalling gas. Used when \
+radial-gas-flows == 'angular_momentum_dilution'. (default: 0.8)",
+        type = float,
+        default = 0.8,
+    )
     parser.add_argument("--merger-reference-model",
         help = "Relative path to the reference model used when integrating \
 the 'retromerger' GSE model (default: 'reference').",
@@ -316,6 +322,7 @@ def model(args):
         seed = args.seed,
         radial_gas_flows = args.radial_gas_flows,
         radial_gas_velocity = args.radial_gas_velocity,
+        beta_phi_in = args.beta_phi_in,
         merger_reference_model = str(
             paths.multizone / args.merger_reference_model / "diskmodel"
         ),

@@ -45,3 +45,6 @@ ETA_SOLAR = 0.4
 
 # Fraction of Ce in the Sun produced by the s-process (Arlandini et al. 1999)
 SOLAR_CE_S_FRAC = 0.77
+
+# Angular momentum parameter of radial gas flows
+RADIAL_GAS_FLOW_BETA_PHI_OUT = 0

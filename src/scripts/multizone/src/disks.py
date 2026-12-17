@@ -15,7 +15,8 @@ if vice.version[:2] < (1, 2):
 Johnson et al. (2021) figures. Current: %s""" % (vice.__version__))
 else: pass
 import importlib
-from .._globals import END_TIME, MAX_SF_RADIUS, ETA_SCALE_RADIUS, SOLAR_CE_S_FRAC
+from .._globals import END_TIME, MAX_SF_RADIUS, ETA_SCALE_RADIUS, \
+    SOLAR_CE_S_FRAC, RADIAL_GAS_FLOW_BETA_PHI_OUT
 from .migration import diskmigration, gaussian_migration, no_migration
 from . import models, dtds, outflows
 from .yields.utils import adjusted_agb, decompose_agb_grid
@@ -29,14 +30,6 @@ import math as m
 _SECONDS_PER_GYR_ = 3.1536e16
 _KPC_PER_KM_ = 3.24e-17
 
-# Radial gas flow parameters
-RADIAL_GAS_FLOW_BETA_PHI_IN = gasflows.logistic_betaphiin(
-    midpoint = 12.5, scale = 2.5,
-    minimum = 0.8, maximum = 1
-)
-# RADIAL_GAS_FLOW_BETA_PHI_IN = 1.0
-RADIAL_GAS_FLOW_BETA_PHI_OUT = 0
-
 
 class diskmodel(vice.milkyway):
 
@@ -47,6 +40,8 @@ class diskmodel(vice.milkyway):
     ----------
     zone_width : ``float`` [default : 0.1]
         The width of each annulus in kpc.
+    timestep_size : ``float`` [default: 0.01]
+        The simulation timestep size in Gyr.
     name : ``str`` [default : "diskmodel"]
         The name of the model; the output will be stored in a directory under
         this name with a ".vice" extension.
@@ -131,11 +126,13 @@ class diskmodel(vice.milkyway):
     def __init__(
             self, 
             zone_width = 0.1, 
+            timestep_size = 0.01,
             name = "diskmodel", 
             spec = "insideout",
             evol_kwargs = {},
             verbose = True, 
             migration_mode = "gaussian", 
+            elements = ["fe", "o"],
             yields = "yZ1",
             agb_yields = "cristallo11",
             agb_amp = 1,
@@ -149,6 +146,7 @@ class diskmodel(vice.milkyway):
             seed=42, 
             radial_gas_flows = "none",
             radial_gas_velocity = 0., 
+            beta_phi_in = 0.8,
             merger_reference_model = "reference",
             merger_surface_density_mode = "exponential",
             merger_mass_ratio = 1/3,
@@ -169,44 +167,45 @@ class diskmodel(vice.milkyway):
         # Set the yields for Mg, Fe
         importlib.import_module(f'.yields.{yields}', 'multizone.src')
         # Set the AGB yield of Ce
-        if agb_yields == "none":
-            vice.yields.agb.settings["ce"] = lambda m, z: 0.
-        else:
-            if agb_mscale_frac == 1:
-                vice.yields.agb.settings["ce"] = adjusted_agb(
-                    "ce", 
-                    study=agb_yields,
-                    amp=agb_amp,
-                    mscale=agb_mscale,
-                    Zscale=agb_Zscale,
-                )
-            # Option to modify some fraction of AGB yields independently
-            # (e.g., to accommodate blue stragglers)
-            elif agb_mscale_frac < 1 and agb_mscale_frac > 0:
-                vice.yields.agb.settings["ce"] = decompose_agb_grid(
-                    "ce",
-                    study = agb_yields,
-                    amplitudes = [agb_amp * (1 - agb_mscale_frac), agb_amp * agb_mscale_frac],
-                    mscales = [1, agb_mscale],
-                    Zscales = [agb_Zscale, agb_Zscale],
-                )
+        if "ce" in elements:
+            if agb_yields == "none":
+                vice.yields.agb.settings["ce"] = lambda m, z: 0.
             else:
-                raise ValueError("Mass-scaled AGB fraction must be between 0 and 1.")
-        # Set the r-process yield of Ce
-        rproc_yield = (1 - SOLAR_CE_S_FRAC) * (
-            vice.yields.ccsne.settings["mg"] * vice.solar_z["ce"] / vice.solar_z["mg"]
-        )
-        if r_channel == "ccsne":
-            vice.yields.ccsne.settings["ce"] = rproc_yield
-            vice.yields.sneia.settings["ce"] = 0.
-        elif r_channel == "sneia":
-            vice.yields.ccsne.settings["ce"] = 0.
-            vice.yields.sneia.settings["ce"] = rproc_yield
-        elif r_channel == "none":
-            vice.yields.ccsne.settings["ce"] = 0.
-            vice.yields.sneia.settings["ce"] = 0.
-        else:
-            raise ValueError("Unsupported value for 'r_channel'.")
+                if agb_mscale_frac == 1:
+                    vice.yields.agb.settings["ce"] = adjusted_agb(
+                        "ce", 
+                        study=agb_yields,
+                        amp=agb_amp,
+                        mscale=agb_mscale,
+                        Zscale=agb_Zscale,
+                    )
+                # Option to modify some fraction of AGB yields independently
+                # (e.g., to accommodate blue stragglers)
+                elif agb_mscale_frac < 1 and agb_mscale_frac > 0:
+                    vice.yields.agb.settings["ce"] = decompose_agb_grid(
+                        "ce",
+                        study = agb_yields,
+                        amplitudes = [agb_amp * (1 - agb_mscale_frac), agb_amp * agb_mscale_frac],
+                        mscales = [1, agb_mscale],
+                        Zscales = [agb_Zscale, agb_Zscale],
+                    )
+                else:
+                    raise ValueError("Mass-scaled AGB fraction must be between 0 and 1.")
+            # Set the r-process yield of Ce
+            rproc_yield = (1 - SOLAR_CE_S_FRAC) * (
+                vice.yields.ccsne.settings["mg"] * vice.solar_z["ce"] / vice.solar_z["mg"]
+            )
+            if r_channel == "ccsne":
+                vice.yields.ccsne.settings["ce"] = rproc_yield
+                vice.yields.sneia.settings["ce"] = 0.
+            elif r_channel == "sneia":
+                vice.yields.ccsne.settings["ce"] = 0.
+                vice.yields.sneia.settings["ce"] = rproc_yield
+            elif r_channel == "none":
+                vice.yields.ccsne.settings["ce"] = 0.
+                vice.yields.sneia.settings["ce"] = 0.
+            else:
+                raise ValueError("Unsupported value for 'r_channel'.")
         super().__init__(zone_width = zone_width, name = name,
             verbose = verbose, **kwargs)
         # Migration prescription
@@ -228,6 +227,8 @@ class diskmodel(vice.milkyway):
             self.migration.stars = diskmigration(self.annuli,
                     N = Nstars, mode = migration_mode, 
                     filename = analogdata_filename)
+        self.dt = timestep_size
+        self.elements = elements
         # Outflow mass-loading factor
         if has_outflows:
             if eta_solar is not None:
@@ -343,15 +344,20 @@ class diskmodel(vice.milkyway):
                         radial_gas_velocity, **gasflow_kwargs
                     )
             elif radial_gas_flows == "angular_momentum_dilution":
+                # Increase beta_phi_in in outer disk to avoid depleting gas reservoir
+                cgm_beta_phi_in = gasflows.logistic_betaphiin(
+                    midpoint = 12.5, scale = 2.5,
+                    minimum = beta_phi_in, maximum = 1
+                )
                 if self.mode == "ifr":
                     for i in range(self.n_zones):
                         for j in range(self.n_zones):
                             if spec == "expifr":
-                                bphiin = RADIAL_GAS_FLOW_BETA_PHI_IN
+                                bphiin = cgm_beta_phi_in
                             elif spec == "expifr_gse":
                                 bphiin = mergers.beta_phi_in_GSE(
                                     zone_width * (i + 0.5),
-                                    mw_beta_phi_in=RADIAL_GAS_FLOW_BETA_PHI_IN,
+                                    mw_beta_phi_in=cgm_beta_phi_in,
                                     gse_beta_phi_in=merger_beta_phi_in,
                                     dr = zone_width,
                                     dt = self.dt,
@@ -375,7 +381,7 @@ class diskmodel(vice.milkyway):
                             else: pass
                 else:
                     self.radialflow = gasflows.amd_sfrmode(self,
-                        beta_phi_in = RADIAL_GAS_FLOW_BETA_PHI_IN,
+                        beta_phi_in = cgm_beta_phi_in,
                         beta_phi_out = RADIAL_GAS_FLOW_BETA_PHI_OUT,
                         **gasflow_kwargs
                     )
@@ -409,7 +415,7 @@ class diskmodel(vice.milkyway):
             # set the delay time distribution and minimum Type Ia delay time
             self.zones[i].delay = delay
             self.zones[i].RIa = dtd
-            # set the star formation efficiency timescale within 15.5 kpc
+            # set the star formation efficiency timescale within the max SF radius
             mean_radius = (self.annuli[i] + self.annuli[i + 1]) / 2
             if mean_radius <= MAX_SF_RADIUS:
                 area = m.pi * (self.annuli[i + 1]**2 - self.annuli[i]**2)
@@ -425,6 +431,12 @@ class diskmodel(vice.milkyway):
                         onset=self.evolution._evol[i].onset
                     )
                 self.zones[i].tau_star = sfe(area, **sfe_kwargs)
+                # Restore yield entrainment 
+                # (vice.multizone defaults to 0 outside of 15.5 kpc)
+                for el in self.elements:
+                    self.zones[i].entrainment.agb[el] = 1
+                    self.zones[i].entrainment.ccsne[el] = 1
+                    self.zones[i].entrainment.sneia[el] = 1
 
     def run(self, *args, **kwargs):
         out = super().run(*args, **kwargs)
@@ -452,11 +464,16 @@ class diskmodel(vice.milkyway):
         model : ``diskmodel``
             The ``diskmodel`` object with the proper settings.
         """
-        model = cls(zone_width = config.zone_width, **kwargs)
-        model.dt = config.timestep_size
+        model = cls(
+            zone_width = config.zone_width, 
+            timestep_size = config.timestep_size,
+            elements = config.elements,
+            **kwargs
+        )
+        # model.dt = config.timestep_size
         model.n_stars = config.star_particle_density
         model.bins = config.bins
-        model.elements = config.elements
+        # model.elements = config.elements
         return model
 
 
